@@ -868,4 +868,4 @@ View(gamlss_perform)
 
 saveRDS(gamlss_models[gamlss_perform$Name],
    "Output/GrowthModels.rds")
-
+saveRDS(growth_dat, "Output/growth_dat.rds")
