@@ -58,6 +58,7 @@ pines_long <- pines_long|>
   mutate(TimeSinceFire = 
            time_length(difftime(START_DATE, fire_date),"years"))
 
+
 #Creating dataframe for growth analysis
 growth_dat <- pines_long|>
   #removing unnessary columns
@@ -76,14 +77,12 @@ growth_dat <- pines_long|>
   #keeping only individuals that were alive in both pairs of censuses
   filter(STAT ==1 & STAT_next==1)|>
   filter(!is.na(HT) & !is.na(HT_next))|>
-  #calculating growth increment
-  mutate(deltaHT = HT_next - HT,   
-    CensusInterval = 
+   #calculating census interval
+  mutate(CensusInterval = 
       time_length(difftime(Date_next, START_DATE), "years"))|>
-  #calculating annual growth increment &
-  #and linearly interpolating height to annual timescales
-  mutate(deltaHT_annual = deltaHT/CensusInterval)|>
-  mutate(HT_next_annual = HT+deltaHT_annual)|>
+  #interpolating height to annual timescales
+    mutate(HT_next_annual = 
+    exp(log(HT)+(log(HT_next)-log(HT)) / CensusInterval))|>
   #converting plot code and individual id to factor
   mutate(IND_ID = factor(IND_ID),
       PLOTCODE = factor(PLOTCODE))
@@ -96,70 +95,63 @@ unique(growth_dat[,c("CENSUS_NUM", "CENSUS_next",
 
 #Fitting models-------------------------------------
 # Based on prelim analysis:
-# All models are fitted on log(HT_next)
+# All models are fitted on log(HT_next_annual)
 # with log(HT) as predictor
 # Residuals are t-distributed rather than normal, to account for heavy tails
 # and variance is modelled as a function of log(HT) to account for heteroskedascity
 
 #Baseline model - random effects & census interval only
-mGrwt_baseline <- glmmTMB(log(HT_next) ~ CensusInterval+
-  (1|PLOTCODE)+(1|IND_ID),
+mGrwt_baseline <- glmmTMB(log(HT_next_annual) ~ 
+  1 + (1|PLOTCODE)+(1|IND_ID),
   family = t_family(), 
   data = growth_dat)
 
 #Height & AREA -log linear effect of height
-mGrwt_ht_area <- glmmTMB(log(HT_next) ~ 
-  log(HT)+AREA+ CensusInterval+
+mGrwt_ht_area <- glmmTMB(log(HT_next_annual  ) ~ 
+  log(HT)+AREA+ 
   (1|PLOTCODE)+(1|IND_ID), data = growth_dat,
     family = t_family(),
   dispformula = ~ log(HT))
 
 #Height + AREA with quadratic height
-mGrwt_ht2_area <- glmmTMB(log(HT_next) ~ 
-  poly(log(HT),2)+AREA+ CensusInterval+
+mGrwt_ht2_area <- glmmTMB(log(HT_next_annual) ~ 
+  log(HT)+I(log(HT)^2)+AREA+
   (1|PLOTCODE)+(1|IND_ID), data = growth_dat,
     family = t_family(),
   dispformula = ~ log(HT))
 
 #Height & AREA - ht x area interaction, linear height
-mGrwt_ht_area_htarea <- glmmTMB(log(HT_next) ~ 
-  log(HT)*AREA+ CensusInterval+
+mGrwt_ht_area_htarea <- glmmTMB(log(HT_next_annual) ~ 
+  log(HT)*AREA+ 
   (1|PLOTCODE)+(1|IND_ID), data = growth_dat,
     family = t_family(),
   dispformula = ~ log(HT))
 
 #Height & AREA - ht x area interaction, quadratic height
-mGrwt_ht2_area_htarea <- glmmTMB(log(HT_next) ~ 
-  log(HT)*AREA + I(log(HT)^2)*AREA+ CensusInterval+
+mGrwt_ht2_area_htarea <- glmmTMB(log(HT_next_annual) ~ 
+  log(HT)*AREA + I(log(HT)^2)*AREA+ 
   (1|PLOTCODE)+(1|IND_ID), 
   data = growth_dat,
     family = t_family(),
   dispformula = ~ log(HT))
 
 #Height, AREA & time since fire
-mGrwt_ht_area_time <- glmmTMB(log(HT_next) ~ 
-  log(HT)+AREA + TimeSinceFire + CensusInterval+
-  (1|PLOTCODE)+(1|IND_ID), data = growth_dat,
-    family = t_family(),
-  dispformula = ~ log(HT))
-
-#Height, AREA & time since fire, quadratic height
-mGrwt_ht2_area_time <- glmmTMB(log(HT_next) ~ 
-  log(HT) + I(log(HT)^2)+AREA + TimeSinceFire + CensusInterval+
+mGrwt_ht_area_time <- glmmTMB(log(HT_next_annual) ~ 
+  log(HT)+AREA + TimeSinceFire +
   (1|PLOTCODE)+(1|IND_ID), data = growth_dat,
     family = t_family(),
   dispformula = ~ log(HT))
 
 #Height, AREA & time since fire, height x area interaction
-mGrwt_ht_area_htarea_time <- glmmTMB(log(HT_next) ~ 
-  log(HT)*AREA + TimeSinceFire + CensusInterval+
+mGrwt_ht_area_htarea_time <- glmmTMB(log(HT_next_annual) ~ 
+  log(HT)*AREA + TimeSinceFire +
   (1|PLOTCODE)+(1|IND_ID), data = growth_dat,
     family = t_family(),
   dispformula = ~ log(HT))
 
 #Height, AREA & time since fire, height x area interaction, quadratic ht
-mGrwt_ht2_area_htarea_time <- glmmTMB(log(HT_next) ~ 
-  log(HT)*AREA + I(log(HT)^2)*AREA+ TimeSinceFire + CensusInterval+
+mGrwt_ht2_area_htarea_time <- glmmTMB(log(HT_next_annual) ~ 
+  log(HT)*AREA + I(log(HT)^2)*AREA+ TimeSinceFire + 
   (1|PLOTCODE)+(1|IND_ID), data = growth_dat,
     family = t_family(),
   dispformula = ~ log(HT))
@@ -173,7 +165,6 @@ models <- list(
   mGrwt_ht_area_htarea = mGrwt_ht_area_htarea,
   mGrwt_ht2_area_htarea = mGrwt_ht2_area_htarea,
   mGrwt_ht_area_time = mGrwt_ht_area_time,
-  mGrwt_ht2_area_time = mGrwt_ht2_area_time,
   mGrwt_ht_area_htarea_time = mGrwt_ht_area_htarea_time,
   mGrwt_ht2_area_htarea_time = mGrwt_ht2_area_htarea_time)
 
@@ -230,63 +221,43 @@ newdat <- expand.grid(
   TimeSinceFire = max(growth_dat$TimeSinceFire, na.rm = TRUE))
 
 # Predictions on the log scale
-newdat$PredLinear <- predict(
+newdat$PredLinear_log <- predict(
   mGrwt_ht_area_htarea,
   newdata = newdat,
   type = "response",
   re.form = NA)
-newdat$PredQuad <- predict(
+newdat$PredQuad_log <- predict(
   mGrwt_ht2_area_htarea,
   newdata = newdat,
   type = "response",
   re.form = NA)
 
-#Predictions on the raw scale - linear model
-mu_marginal_linear <- predict(
-  mGrwt_ht_area_htarea, 
-  newdata = growth_dat,
-  type = "response", 
-  re.form = NA)
-total_resid_linear <- log(growth_dat$HT_next) - 
-          mu_marginal_linear   # captures RE variance + residual + any skew
-smear_factor <- mean(exp(total_resid_linear))#Daun's smearing factor
-newdat$PredLinear_corrected <- 
-      exp(newdat$PredLinear)*smear_factor
-
-#Predictions on the raw scale - quadratic model
-mu_marginal_quad <- predict(
-  mGrwt_ht2_area_htarea,
-  newdata = growth_dat,
-  type = "response",
-  re.form = NA)
-total_resid_quad <- log(growth_dat$HT_next) - 
-          mu_marginal_quad
-smear_factor_quad <- mean(exp(total_resid_quad)) #Daun's smearing factor
-newdat$PredQuad_corrected <- 
-                exp(newdat$PredQuad) * smear_factor_quad
-
+#Predictions on the raw scale
+newdat <- newdat|>
+  mutate(PredLinear_raw = exp(PredLinear_log),
+         PredQuad_raw = exp(PredQuad_log))
 
 #Log-scale plots
-ggplot(growth_dat, aes(log(HT), log(HT_next), fill = AREA))+
+ggplot(growth_dat, aes(log(HT), log(HT_next_annual), fill = AREA))+
   geom_point(pch = 21, col = "white", alpha = 0.6)+
-   geom_line(data = newdat, aes(log(HT), (PredLinear)))+
+   geom_line(data = newdat, aes(log(HT), (PredLinear_log)))+
   theme_bw()+facet_wrap(vars(AREA))+ggtitle("Linear")
-ggplot(growth_dat, aes(log(HT), log(HT_next), fill = AREA))+
+ggplot(growth_dat, aes(log(HT), log(HT_next_annual), fill = AREA))+
   geom_point(pch = 21, col = "white", alpha = 0.6)+
-   geom_line(data = newdat, aes(log(HT), (PredQuad)))+
+   geom_line(data = newdat, aes(log(HT), (PredQuad_log)))+
   theme_bw()+facet_wrap(vars(AREA))+ggtitle("Quadratic")
 
 #Raw scale plots
-ggplot(growth_dat, aes((HT), (HT_next), fill = AREA))+
+ggplot(growth_dat, aes((HT), (HT_next_annual), fill = AREA))+
   geom_point(pch = 21, col = "white", alpha = 0.6)+
   geom_line(data = newdat, aes((HT), 
-     PredLinear_corrected))+
+     PredLinear_raw))+
   theme_bw()+facet_wrap(vars(AREA))+ggtitle("Linear")
 
-ggplot(growth_dat, aes((HT), (HT_next), fill = AREA))+
+ggplot(growth_dat, aes((HT), (HT_next_annual), fill = AREA))+
   geom_point(pch = 21, col = "white", alpha = 0.6)+
   geom_line(data = newdat, aes((HT), 
-     PredQuad_corrected))+
+     PredQuad_raw))+
   theme_bw()+facet_wrap(vars(AREA))+ggtitle("Quadratic")
 
 #Model comparisons on full dataset-----------------------------------------
@@ -299,10 +270,10 @@ model_perform|>arrange(AIC)
 
 model_perform$MSE <- sapply(models,
    function(x){mse(predict(x, re.form = NA),
-     log(growth_dat$HT_next))})
+     log(growth_dat$HT_next_annual))})
 model_perform|>
   mutate(Pseudo_R_squared = 
-    1-MSE/var(log(growth_dat$HT_next)))|>
+    1-MSE/var(log(growth_dat$HT_next_annual)))|>
   arrange(MSE, AIC)
 
 
@@ -329,9 +300,9 @@ for(m in names(models)){
   preds <- predict(new_model, newdata= TestDat, 
             type = "response", re.form = NULL)
   model_perform$TT_MSE[model_perform$Name ==m] <-
-    mse(preds, log(TestDat$HT_next))
+    mse(preds, log(TestDat$HT_next_annual))
   model_perform$TT_MAE[model_perform$Name ==m] <-
-    mae(preds, log(TestDat$HT_next))
+    mae(preds, log(TestDat$HT_next_annual))
  
   print(c(m, check_singularity(new_model)))
   print(new_model$fit$convergence)
@@ -340,7 +311,7 @@ for(m in names(models)){
 model_perform|>
   select(Name, AIC,TT_MSE,TT_MAE)|>
   mutate(TT_Psuedo_R2 =
-     1- TT_MSE/var(log(TestDat$HT_next)))|>
+     1- TT_MSE/var(log(TestDat$HT_next_annual)))|>
   arrange(TT_MSE)
 
 #Model accuracy comparisons 2: time-series cross-validation-----------------------------------------        
@@ -394,8 +365,8 @@ for( i in 1:folds){
             type = "response", re.form = NULL)
  
     #calculating accuracy
-    MSE_val <- mse(preds, log(TestDat$HT_next))
-    MAE_val <- mae(preds, log(TestDat$HT_next))
+    MSE_val <- mse(preds, log(TestDat$HT_next_annual))
+    MAE_val <- mae(preds, log(TestDat$HT_next_annual))
  
     #recording results
     col_mse <- paste0("TSV", i, "_MSE")
@@ -460,8 +431,8 @@ for (i in 1:n_sites) {
     # predicting the held-out data
     preds <- predict(new_model, newdata = TestDat, type = "response", re.form = NA)
  
-    MSE_val <- mse(preds, log(TestDat$HT_next))
-    MAE_val <- mae(preds, log(TestDat$HT_next))
+    MSE_val <- mse(preds, log(TestDat$HT_next_annual))
+    MAE_val <- mae(preds, log(TestDat$HT_next_annual))
  
     # recording results
     col_mse <- paste0("SP", i, "_MSE")
@@ -533,7 +504,7 @@ growth_dat$fitted_disp <- predict(diag_model,
  
 # extracting scaled residuals
 growth_dat$scaled_resid <-
-   (log(growth_dat$HT_next) - growth_dat$fitted_mean) /
+   (log(growth_dat$HT_next_annual) - growth_dat$fitted_mean) /
                      growth_dat$fitted_disp
  
 # fitting spline quantile regression at 
@@ -578,7 +549,7 @@ p_resid <- ggplot() +
   geom_point(data = growth_dat, aes(fitted_mean, scaled_resid), alpha = 0.15) +
   geom_line(data = quantile_long, aes(fitted_mean, value, group = quantile)) +
   theme_bw() +
-  labs(x = "Fitted log(HT_next)", y = "Scaled residual",
+  labs(x = "Fitted log(HT_next_annual)", y = "Scaled residual",
        title = "Scaled residuals and quantile trends")
 p_resid
  
@@ -588,7 +559,7 @@ p_skew_kurt <- ggplot(pred_grid) +
   geom_line(aes(fitted_mean, NP_skewness), col = "blue", linewidth = 1) +
   geom_line(aes(fitted_mean, NP_excess_kurtosis), col = "red", linewidth = 1) +
   theme_bw() +
-  labs(x = "Fitted log(HT_next)",
+  labs(x = "Fitted log(HT_next_annual)",
        y = "NP skewness (blue) / NP excess kurtosis (red)",
        title = "NP skewness and excess kurtosis vs. predicted size")
 p_skew_kurt #both skewness and kurtosis vary with predicted size
@@ -604,7 +575,7 @@ p_skew_kurt #both skewness and kurtosis vary with predicted size
 # nu and tau modelled as quadratic functions of height - 
 # based on shape of skwness/kurtosis vs pred HT curves and preliminary analyses
 skewt_formula <- list(
-  sigma.formula = ~ log(HT),
+  sigma.formula = ~ log(HT)+log(CensusInterval),
   nu.formula    = ~ log(HT) + I(log(HT)^2),
   tau.formula   = ~ log(HT) + I(log(HT)^2))
  
@@ -754,7 +725,7 @@ p_resid2 <- ggplot() +
   geom_point(data = growth_dat, aes(fitted_mean_gamlss, gamlss_qresid), alpha = 0.15) +
   geom_line(data = quantile_long2, aes(fitted_mean_gamlss, value, group = quantile)) +
   theme_bw() +
-  labs(x = "Fitted log(HT_next) (gamlss mu)", y = "Quantile residual",
+  labs(x = "Fitted log(HT_next_annual) (gamlss mu)", y = "Quantile residual",
        title = "gamlss quantile residuals and quantile trends")
 p_resid2
  
@@ -766,7 +737,7 @@ p_skew_kurt2 <- ggplot(pred_grid2) +
   geom_line(aes(fitted_mean_gamlss, NP_excess_kurtosis),
                        col = "red", linewidth = 1) +
   theme_bw() +
-  labs(x = "Fitted log(HT_next) (gamlss mu)",
+  labs(x = "Fitted log(HT_next_annual) (gamlss mu)",
        y = "NP skewness (blue) / NP excess kurtosis (red)",
        title = 
         "Remaining NP skewness/kurtosis after ST3 fit, vs. predicted size")
@@ -827,8 +798,8 @@ cv_results_list <- parLapply(cl,
                       what = "mu", type = "response")
  
     data.frame(fold = i, Name = m,
-               MSE = mse(preds, log(TestDat$HT_next)),
-               MAE = mae(preds, log(TestDat$HT_next)),
+               MSE = mse(preds, log(TestDat$HT_next_annual)),
+               MAE = mae(preds, log(TestDat$HT_next_annual)),
                error = NA_character_)
   }, error = function(e) {
     data.frame(fold = i, Name = m, MSE = NA_real_, MAE = NA_real_,
