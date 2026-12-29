@@ -70,7 +70,7 @@ recruits1 <- pines_long|>
   #joining with cones after fire dataframe
   left_join(cones_after_fire)|>
   ungroup()|>
-  mutate(SmallPlot = as.numeric(recruits1$SDLAREA==4))
+  mutate(SmallPlot = as.numeric(SDLAREA==4))
 
 #Creating dataframe for size (height) of first two cohorts at census 3
 #will be used for building recruitment kernel for first year of study (census 1 and 2)
@@ -535,9 +535,9 @@ cone_dens <- function(n, area, serotinous_only = FALSE){
 #expected number of first-year recruits per unit area, 
 # given number of cones and plot area
 ##cone_density: cones per m^2; CONES1 in the data was cones per 25 m^2
-rec1_density <- function(cone_density, plot_area = 1,
+rec1_density <- function(cone_density,area,  plot_area = 1,
       small_plot = 0, cone_count_area = 25, model = mRecruit1){
-  newdat <- data.frame(SDLAREA = plot_area,
+  newdat <- data.frame(AREA = area, SDLAREA = plot_area,
     CONES1 = cone_density*cone_count_area, 
     SmallPlot = small_plot)
   
@@ -597,7 +597,8 @@ make_n0_from_cones <- function(area){
   rec_by_site <- recruits1|>
     filter(AREA == area)|>
     mutate(pred_recruits = rec1_density(CONES1/25, 
-      plot_area = SDLAREA, small_plot = SmallPlot))|>
+      area = AREA, plot_area = SDLAREA,
+      small_plot = SmallPlot))|>
     group_by(SITEAREA)|>
     summarise(rec = sum(pred_recruits))
 

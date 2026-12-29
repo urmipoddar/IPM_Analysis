@@ -195,11 +195,18 @@ mRecruit1_SmlPlt <- glm.nb(NumRecruits ~
       I(SDLAREA * CONES1),
                  data = recruits1, link = identity)
 
+#model with additional term for the smaller plots & interaction with AREA
+mRecruit1_SmlPlt_AREA <- glm.nb(NumRecruits ~ 
+  0 + SDLAREA + I(SDLAREA * SmallPlot) +
+      I(SDLAREA * CONES1):AREA,
+                 data = recruits1, link = identity)
+
 #Year 1 recruitment model comparison----------------------------------------------
 #list of models
 rec1_models <- list(mRecruit1_none=mRecruit1_none,
         mRecruit1_AREA = mRecruit1_AREA,
-        mRecruit1_SmlPlt = mRecruit1_SmlPlt)
+        mRecruit1_SmlPlt = mRecruit1_SmlPlt, 
+      mRecruit1_SmlPlt_AREA = mRecruit1_SmlPlt_AREA)
 
 #checking for convergence issues
 sapply(rec1_models, \(x) x$converged) #no issues
@@ -215,6 +222,21 @@ for (m in names(residuals)) {
 rec1_AICs <- sapply(rec1_models, AIC) 
 print(rec1_AICs) #model with plot size intercept has lowest AIC 
             #(and is also the one with no issues in residuals)
+
+#comparing model predictions with observed data
+for(model_name in names(rec1_models)){
+  model <- rec1_models[[model_name]]
+  colname <- paste0("pred_", model_name)
+  print(colname)
+  recruits1[[colname]] <- predict(model, 
+    newdata = recruits1, type = "response")
+}
+
+recruits1|>
+  group_by(AREA, SDLAREA)|>
+  summarise(
+    across(c(NumRecruits, starts_with("pred")), 
+      sum))
 
 #selecting final model (lowest AIC)
 mRecruit1 <- rec1_models[[which.min(rec1_AICs)]]
