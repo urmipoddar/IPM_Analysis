@@ -92,14 +92,14 @@ L <- log(0.25) #slightly lower than min observed height
 U <- log(1000) #roughly twice of max observed height
 
 #setting bin width and selecting mesh points
-m_points <- 200 #number of mesh points
+m_points <- 100 #number of mesh points
 h <- (U-L)/m_points #bin width on log scale
 y <- L+(1:m_points - 0.5)*h #meshpoints on log scale
 z <- exp(y) #mesh points on raw scale
 edges <- L + (0:m_points)*h #bins for size vector on log scale
 
 #creating sub bins for each bin for the integration method
-n_sub <- 5 #number of sub bins in each bin
+n_sub <- 10 #number of sub bins in each bin
 offsets <- (((1:n_sub)-0.5)/n_sub)*h - (h/2) #position of sub bins within each bin, 
                                              #relative to the bin's mesh point (bin mid-point)
 #Functions for creating survival-growth kernels-------------------------------
@@ -321,7 +321,7 @@ ggplot(pred_obs_density,
   theme_bw()+xlab("Time Since Fire")+
   ylab("Density (individuals per m^2)")+
   facet_wrap(~AREA, nrow = 3, scales = "free")+
-  ggtitle("Cohort 1 and 2 only")
+  ggtitle("Cohort 1 and 2 only, projections from census 3")
 
 ggplot(pred_obs_medianHT, 
         aes(TimeSinceFire, MedianHT, fill=Type))+
@@ -329,7 +329,7 @@ ggplot(pred_obs_medianHT,
   theme_bw()+xlab("Time Since Fire")+
   ylab("Median Height (cm)")+
   facet_wrap(~AREA, nrow = 3, scales = "free")+
-  ggtitle("Cohort 1 and 2 only")
+  ggtitle("Cohort 1 and 2 only, projections from census 3")
 
 ggplot(pred_obs_medianHT, 
         aes(TimeSinceFire, HT_95, fill=Type))+
@@ -337,7 +337,7 @@ ggplot(pred_obs_medianHT,
   theme_bw()+xlab("Time Since Fire")+
   ylab("95% quantile Height (cm)")+
   facet_wrap(~AREA, nrow = 3, scales = "free")+
-  ggtitle("Cohort 1 and 2 only")
+  ggtitle("Cohort 1 and 2 only, projections from census 3")
 
 #Functions for creating recruitment kernel for year 2+-------------------------------
 mSize0 <- rec_models[["mSize0"]]
@@ -485,7 +485,7 @@ ggplot(pred_obs_density2,
   theme_bw()+xlab("Time Since Fire")+
   ylab("Density (individuals per m^2)")+
   facet_wrap(~AREA, nrow = 3, scales = "free")+
-  ggtitle("All cohorts")
+  ggtitle("All cohorts, projections start from census 3")
 
 ggplot(pred_obs_medianHT2, 
         aes(TimeSinceFire, MedianHT, fill=Type))+
@@ -493,7 +493,7 @@ ggplot(pred_obs_medianHT2,
   theme_bw()+xlab("Time Since Fire")+
   ylab("Median Height (cm)")+
   facet_wrap(~AREA, nrow = 3, scales = "free")+
-  ggtitle("All cohorts")
+  ggtitle("All cohorts, projections start from census 3")
 
 ggplot(pred_obs_medianHT2, 
         aes(TimeSinceFire, HT_95, fill=Type))+
@@ -501,7 +501,7 @@ ggplot(pred_obs_medianHT2,
   theme_bw()+xlab("Time Since Fire")+
   ylab("95% quantile Height (cm)")+
   facet_wrap(~AREA, nrow = 3, scales = "free")+
-  ggtitle("All cohorts")
+  ggtitle("All cohorts, projections start from census 3")
 
 #Functions for creating 1st yr recruitment kernel-----------------------------
 mRecruit1 <- rec_models[["mRecruit1"]]
@@ -511,7 +511,7 @@ mCone <- cone_models[["mCone"]]
 mSer <- cone_models[["mSer"]]
 
 #Expected cone production per tree of height z
-cone_per_tree <- function(z, area, model = mCone){
+cones_per_tree <- function(z, area, model = mCone){
   newdat <- data.frame(AREA = 
     factor(area, levels = levels(model$frame$AREA)),
     HT = z , PLOTCODE =NA)
@@ -674,7 +674,7 @@ ggplot(pred_obs_density3,
   theme_bw()+xlab("Time Since Fire")+
   ylab("Density (individuals per m^2)")+
   facet_wrap(~AREA, nrow = 3, scales = "free")+
-  ggtitle("All cohorts")
+  ggtitle("All cohorts,projections starting from cones")
 
 ggplot(pred_obs_medianHT3, 
         aes(TimeSinceFire, MedianHT, fill=Type))+
@@ -682,7 +682,7 @@ ggplot(pred_obs_medianHT3,
   theme_bw()+xlab("Time Since Fire")+
   ylab("Median Height (cm)")+
   facet_wrap(~AREA, nrow = 3, scales = "free")+
-  ggtitle("All cohorts")
+   ggtitle("All cohorts, projections starting from cones")
 
 ggplot(pred_obs_medianHT3, 
         aes(TimeSinceFire, HT_95, fill=Type))+
@@ -690,4 +690,4 @@ ggplot(pred_obs_medianHT3,
   theme_bw()+xlab("Time Since Fire")+
   ylab("95% quantile Height (cm)")+
   facet_wrap(~AREA, nrow = 3, scales = "free")+
-  ggtitle("All cohorts")
+  ggtitle("All cohorts, projections starting from cones")
